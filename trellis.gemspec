@@ -22,6 +22,6 @@ Gem::Specification.new do |spec|
 
   # sentry-rails pulls sentry-ruby. Both are declared because Trellis calls into
   # each: the SDK for init, the railtie for Rails integration.
-  spec.add_dependency "sentry-ruby", "~> 6.0"
+  spec.add_dependency "sentry-ruby", ">= 6", "< 8"
   spec.add_dependency "sentry-rails", "~> 6.0"
 end
