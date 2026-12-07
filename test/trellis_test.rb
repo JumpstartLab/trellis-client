@@ -98,3 +98,29 @@ class TrellisCheckinTest < Minitest::Test
     assert_match(/checkin failed/, err)
   end
 end
+
+# A checkin that fails must say so without printing the ping URL, which
+# carries the monitor's secret key.
+class TrellisCheckinTest < Minitest::Test
+  KEY = "TRELLIS_CHECKIN_LEAK_PROBE"
+
+  def teardown
+    ENV.delete(KEY)
+  end
+
+  def test_a_failed_checkin_does_not_log_the_url
+    ENV[KEY] = "https://hc.example.invalid/ping/s3cr3t-key with space"
+    _out, err = capture_io { refute Trellis.checkin(:leak_probe) }
+
+    assert_match KEY, err
+    refute_match "s3cr3t-key", err
+  end
+
+  # A pasted secret often ends in a newline; the error quotes it escaped.
+  def test_a_url_with_a_trailing_newline_is_not_logged_either
+    ENV[KEY] = "https://hc.example.invalid/ping/s3cr3t-key\n"
+    _out, err = capture_io { refute Trellis.checkin(:leak_probe) }
+
+    refute_match "s3cr3t-key", err
+  end
+end
