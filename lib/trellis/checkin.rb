@@ -54,7 +54,10 @@ module Trellis
         end
         response.is_a?(Net::HTTPSuccess)
       rescue StandardError => e
-        warn "[trellis] checkin failed for #{key} (#{e.class}: #{e.message.gsub(url, "[#{key}]")})"
+        # A URI error's message is nothing but the quoted (escaped) URL, so a
+        # plain substitution can miss it; say only that the URL is malformed.
+        detail = e.is_a?(URI::Error) ? "malformed URL" : e.message.gsub(url, "[#{key}]")
+        warn "[trellis] checkin failed for #{key} (#{e.class}: #{detail})"
         false
       end
     end

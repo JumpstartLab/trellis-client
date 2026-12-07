@@ -115,4 +115,12 @@ class TrellisCheckinTest < Minitest::Test
     assert_match KEY, err
     refute_match "s3cr3t-key", err
   end
+
+  # A pasted secret often ends in a newline; the error quotes it escaped.
+  def test_a_url_with_a_trailing_newline_is_not_logged_either
+    ENV[KEY] = "https://hc.example.invalid/ping/s3cr3t-key\n"
+    _out, err = capture_io { refute Trellis.checkin(:leak_probe) }
+
+    refute_match "s3cr3t-key", err
+  end
 end
