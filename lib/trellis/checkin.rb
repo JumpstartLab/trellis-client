@@ -29,7 +29,7 @@ module Trellis
         url = ENV[env_key(name)]
         return false if url.nil? || url.strip.empty?
 
-        ping(url)
+        ping(url, env_key(name))
       end
 
       def env_key(name)
@@ -40,7 +40,12 @@ module Trellis
 
       # Never raises. A monitoring call that can break the job it monitors is a
       # liability, not a safeguard.
-      def ping(url)
+      #
+      # The failure line names the env var, never the URL: a ping URL usually
+      # carries the monitor's secret key, and URI::InvalidURIError (among
+      # others) quotes the whole URL in its message, which would put that key
+      # in the app's logs.
+      def ping(url, key)
         uri = URI.parse(url)
         response = Net::HTTP.start(uri.host, uri.port,
                                    use_ssl: uri.scheme == "https",
@@ -49,7 +54,7 @@ module Trellis
         end
         response.is_a?(Net::HTTPSuccess)
       rescue StandardError => e
-        warn "[trellis] checkin failed (#{e.class}: #{e.message})"
+        warn "[trellis] checkin failed for #{key} (#{e.class}: #{e.message.gsub(url, "[#{key}]")})"
         false
       end
     end
