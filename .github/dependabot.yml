@@ -1,0 +1,31 @@
+# Weekly dependency updates. Minor and patch bumps arrive as one grouped PR per
+# ecosystem; majors and security fixes arrive on their own. Each carries the `automerge` label,
+# so automerge.yml merges it once the required checks pass, and the merge deploys.
+version: 2
+updates:
+  - package-ecosystem: bundler
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "America/Denver"
+    open-pull-requests-limit: 10
+    labels: ["automerge", "dependencies"]
+    groups:
+      routine:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "America/Denver"
+    open-pull-requests-limit: 10
+    labels: ["automerge", "dependencies"]
+    groups:
+      routine:
+        patterns: ["*"]
+        update-types: [minor, patch]
