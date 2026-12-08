@@ -1,4 +1,8 @@
-# Trellis
+# Trellis client
+
+The gem half of Trellis: the conventions that run inside an app. The fleet's
+rules and the auditor that checks apps against them live in a separate private
+repo; this one stays public so apps can install it without a GitHub token.
 
 Shared conventions for Jumpstart Lab's Rails apps, so they can be decided once
 instead of copied into each one.
@@ -9,7 +13,7 @@ are inert without configuration.
 ## Install
 
 ```ruby
-gem "trellis", github: "JumpstartLab/trellis"
+gem "trellis", github: "JumpstartLab/trellis-client"
 ```
 
 Rails apps need nothing else — a railtie installs error reporting at boot.
