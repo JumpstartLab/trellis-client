@@ -184,6 +184,35 @@ class TrellisZitadelTest < Minitest::Test
     Z::KeySet.reset!
   end
 
+  # --- ID tokens at sign-in ------------------------------------------------
+
+  def id_verifier = Z::IdTokenVerifier.new(issuer: ISSUER, client_id: "web-client", keys: @keys, logger: Logger.new(nil))
+
+  def test_an_id_token_for_this_client_with_the_right_nonce_verifies
+    claims = id_verifier.verify!(token(aud: [ "web-client" ], nonce: "n-123"), nonce: "n-123")
+    assert_equal "42", claims["sub"]
+  end
+
+  def test_an_id_token_with_the_wrong_or_no_nonce_is_refused
+    assert_raises(Z::Invalid) { id_verifier.verify!(token(aud: [ "web-client" ], nonce: "n-123"), nonce: "other") }
+    assert_raises(Z::Invalid) { id_verifier.verify!(token(aud: [ "web-client" ]), nonce: "n-123") }
+    assert_raises(Z::Invalid) { id_verifier.verify!(token(aud: [ "web-client" ], nonce: ""), nonce: "") }
+    assert_nil id_verifier.verify(token(aud: [ "web-client" ], nonce: "a"), nonce: "b")
+  end
+
+  def test_an_id_token_for_another_client_is_refused
+    assert_raises(Z::Invalid) { id_verifier.verify!(token(aud: [ "other-client" ], nonce: "n"), nonce: "n") }
+    assert_raises(Z::Invalid) { id_verifier.verify!(token(aud: [ "web-client", "x" ], azp: "x", nonce: "n"), nonce: "n") }
+    assert id_verifier.verify!(token(aud: [ "web-client", "x" ], azp: "web-client", nonce: "n"), nonce: "n")
+  end
+
+  def test_an_id_token_still_needs_a_good_signature_expiry_and_sub
+    forged = self.class.key(OLD[:kid])
+    assert_raises(Z::Invalid) { id_verifier.verify!(token(forged, aud: [ "web-client" ], nonce: "n"), nonce: "n") }
+    assert_raises(Z::Invalid) { id_verifier.verify!(token(aud: [ "web-client" ], nonce: "n", exp: Time.now.to_i - 120), nonce: "n") }
+    assert_raises(Z::Invalid) { id_verifier.verify!(token(aud: [ "web-client" ], nonce: "n", sub: nil), nonce: "n") }
+  end
+
   # --- claims ---------------------------------------------------------------
 
   def test_only_a_verified_address_is_an_address

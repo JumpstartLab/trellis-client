@@ -107,9 +107,19 @@ module Trellis
       def key_set = @injected_keys || KeySet.for(@jwks_uri, logger: @logger)
 
       def claim_problem(claims)
+        common_problem(claims) || access_problem(claims)
+      end
+
+      # What any Zitadel token must satisfy, access or ID.
+      def common_problem(claims)
         iat = claims["iat"]
         return "invalid iat" unless iat.is_a?(Numeric) && iat <= Time.now.to_i + LEEWAY
         return "invalid sub" unless claims["sub"].is_a?(String) && !claims["sub"].empty?
+
+        nil
+      end
+
+      def access_problem(claims)
         return "an ID token is not an access token" if ID_TOKEN_CLAIMS.any? { |name| claims.key?(name) }
         return "wrong client" if @client_id && claims["azp"].to_s != @client_id
 
