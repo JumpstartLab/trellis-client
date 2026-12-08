@@ -16,7 +16,7 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler-cache: true
-      - run: bundle exec ruby -Ilib -Itest test/trellis_test.rb
+      - run: bundle exec rake test
 
   # The single status context the branch ruleset requires. The job key IS the
   # context name, so do not rename it.

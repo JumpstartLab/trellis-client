@@ -3,8 +3,8 @@
 Shared conventions for Jumpstart Lab's Rails apps, so they can be decided once
 instead of copied into each one.
 
-Version 0.1 holds error reporting and heartbeats. Both are inert without
-configuration.
+Version 0.2 holds error reporting, heartbeats and deep health checks. All three
+are inert without configuration.
 
 ## Install
 
@@ -62,6 +62,52 @@ stopped running, or one that runs and quietly does nothing — so here the job
 reports that it finished, and silence is what raises the alarm. No configured
 URL means no-op, so the call can be added before the monitor exists.
 
+## Deep Health
+
+`/up` says the app booted. `/up/deep` says whether each third-party credential
+the app depends on still works, and names the first one that doesn't.
+
+Register one cheap, read-only check per credential in an initializer. A check
+passes by returning truthy and fails by returning false or raising. It must
+send nothing: no messages, no posts, no mail.
+
+```ruby
+# config/initializers/deep_health.rb
+Trellis::DeepHealth.register(:lightdash) do
+  Trellis::DeepHealth.get("#{ENV.fetch('LIGHTDASH_URL')}/api/v1/org",
+                          headers: { "Authorization" => "ApiKey #{ENV.fetch('LIGHTDASH_API_KEY')}" })
+end
+
+# config/routes.rb
+mount Trellis::DeepHealth.endpoint => "/up/deep"
+```
+
+`Trellis::DeepHealth.get` raises `TokenRejected` on 401 or 403, `Unavailable`
+on 429 or 5xx, and `Failure` on any other non-2xx. A check that inspects a body
+(Slack's `auth.test` answers 200 with `"ok": false`) raises one of those itself.
+
+The answer is 200 when every check passes and 503 otherwise:
+
+```json
+{"ok":false,"checked_at":"2026-12-07T18:00:00Z","cause":"lightdash",
+ "checks":{"lightdash":{"ok":false,"class":"token_rejected"},"slack":{"ok":true}}}
+```
+
+- **Open, so an allow-list.** Per check, only `ok` and one of four fixed
+  classes: `token_rejected`, `unavailable`, `timeout`, `error`. Classes come
+  from exception classes, never messages, so no upstream text or credential
+  reaches the response or the log. There is no operator view.
+- **Cheap to poll.** A passing result is reused for 60 seconds and a failing
+  one for 120, so traffic during an outage does not call the vendor on every
+  request. Callers that arrive mid-run wait for that run.
+- **Bounded.** The checks run in parallel under a 10-second deadline. A check
+  past it is stopped and reported as `timeout`.
+- **Opt in.** Nothing is mounted until the app mounts it.
+
+Tune with `Trellis::DeepHealth.configure(deadline: 10, ttl: 60, failure_ttl: 120)`.
+If the app sets `config.hosts`, the prober's host must be allowed for `/up/deep`
+as it is for `/up`.
+
 ## Scope
 
 In: conventions we want every app to share, and to change in one place.
@@ -73,5 +119,5 @@ upgrading this gem a prerequisite for shipping an app.
 
 ```bash
 bundle install
-bundle exec ruby -Ilib -Itest test/trellis_test.rb
+bundle exec rake test
 ```
