@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
   spec.summary     = "The fleet's shared decisions, in one place that can be changed once"
   spec.description = "Observability and heartbeat conventions for Jumpstart Lab apps. " \
                      "Inert without configuration; adoptable one app at a time."
-  spec.homepage    = "https://github.com/JumpstartLab/trellis"
+  spec.homepage    = "https://github.com/JumpstartLab/trellis-client"
   spec.license     = "MIT"
   spec.required_ruby_version = ">= 3.2"
 
