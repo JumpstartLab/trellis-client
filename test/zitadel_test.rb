@@ -175,6 +175,15 @@ class TrellisZitadelTest < Minitest::Test
     Z::KeySet.reset!
   end
 
+  def test_a_verifier_built_before_a_reset_uses_the_fresh_shared_set
+    verifier = Z::TokenVerifier.new(issuer: ISSUER, audience: AUDIENCE, logger: Logger.new(nil))
+    Z::KeySet.reset!
+    Z::KeySet.for("#{ISSUER}/oauth/v2/keys").put({ "keys" => [ OLD[:jwk] ] })
+    assert verifier.verify!(token)
+  ensure
+    Z::KeySet.reset!
+  end
+
   # --- claims ---------------------------------------------------------------
 
   def test_only_a_verified_address_is_an_address

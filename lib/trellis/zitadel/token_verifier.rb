@@ -40,7 +40,11 @@ module Trellis
         raise ArgumentError, "a TokenVerifier needs at least one audience" if @audiences.empty?
 
         @client_id = client_id&.to_s
-        @keys = keys || KeySet.for(jwks_uri || "#{@issuer}/oauth/v2/keys", logger: logger)
+        # Injected keys are kept; otherwise the process-wide set is looked up on
+        # each use, so KeySet.reset! (tests, forks) reaches verifiers built
+        # earlier too, instead of leaving them on an orphaned cache.
+        @injected_keys = keys
+        @jwks_uri = jwks_uri || "#{@issuer}/oauth/v2/keys"
         @logger = logger
         @publish_wait = publish_wait
       end
@@ -75,7 +79,7 @@ module Trellis
         # a fresh kid is being waited for.
         loader = lambda do |options|
           refresh = options[:kid_not_found] || options[:invalidate]
-          @keys.keys(refresh: refresh ? (waiting ? :poll : true) : false)
+          key_set.keys(refresh: refresh ? (waiting ? :poll : true) : false)
         end
         loop do
           claims, _header = JWT.decode(token, nil, true,
@@ -99,6 +103,8 @@ module Trellis
       rescue JWT::DecodeError, JWT::JWKError, Error => e
         raise Invalid, e.message
       end
+
+      def key_set = @injected_keys || KeySet.for(@jwks_uri, logger: @logger)
 
       def claim_problem(claims)
         iat = claims["iat"]
