@@ -1,0 +1,19 @@
+{
+  "name": "@jumpstartlab/trellis-zitadel",
+  "version": "0.1.0",
+  "description": "Checking that a Zitadel token is genuine, the way the JumpstartLab fleet agreed to (identity#53). The JavaScript port of Trellis::Zitadel.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./js/index.d.ts",
+      "default": "./js/index.js"
+    }
+  },
+  "types": "./js/index.d.ts",
+  "files": ["js/index.js", "js/index.d.ts"],
+  "engines": { "node": ">=20" },
+  "peerDependencies": { "jose": ">=5 <7" },
+  "devDependencies": { "jose": "^6.2.12" },
+  "scripts": { "test": "node --test js/test/*.test.js" }
+}
