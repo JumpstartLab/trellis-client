@@ -24,4 +24,5 @@ Gem::Specification.new do |spec|
   # each: the SDK for init, the railtie for Rails integration.
   spec.add_dependency "sentry-ruby", "~> 6.0"
   spec.add_dependency "sentry-rails", ">= 6", "< 8"
+  spec.add_dependency "tzinfo", "~> 2.0"
 end

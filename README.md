@@ -66,6 +66,40 @@ stopped running, or one that runs and quietly does nothing — so here the job
 reports that it finished, and silence is what raises the alarm. No configured
 URL means no-op, so the call can be added before the monitor exists.
 
+## Schedules
+
+For an app with no job scheduler, `Trellis.schedule` replaces the hand-rolled
+"wake every minute and check the time" thread:
+
+```ruby
+# config/initializers/schedules.rb
+Trellis.schedule(:weekly_report, at: "wed 13:00", zone: "America/Denver") { WeeklyReport.publish }
+Trellis.schedule(:warm_cache, at: "weekdays 6:30, daily 12:30", zone: "America/Denver") { CacheWarmer.call }
+Trellis.schedule(:poll_inbox, every: 300) { Inbox.poll }
+```
+
+`at:` takes `<day|daily|weekdays> HH:MM`, comma-separated, in `zone:` (default
+UTC). `every:` takes seconds, counted from boot; pass `run_at_start: true` to
+run once at boot as well.
+
+What it does that the hand-rolled threads didn't:
+
+- An error goes to Sentry, tagged `trellis_schedule`, not only to the log.
+- A run that finishes calls `Trellis.checkin(name)`, so set
+  `TRELLIS_CHECKIN_<NAME>` to a heartbeat monitor and a schedule that stops,
+  for any reason, ends in an alert. A failed run doesn't check in.
+- Each run gets its own thread, so a slow task doesn't delay the others, and a
+  run still going when its next slot arrives skips that slot.
+- Inside Rails, each run is wrapped in the app's executor, as a job would be.
+
+Nothing is persisted: a restart across a firing time misses that run, and the
+heartbeat is what tells you. If a run must never be missed or repeated, keep a
+guard inside the block (a row per run, say). The clock runs in the process
+that calls `schedule`, so call it from one process only.
+
+Apps on Solid Queue already have a scheduler in `config/recurring.yml`; add
+`Trellis.checkin` at the end of those jobs instead.
+
 ## Deep Health
 
 `/up` says the app booted. `/up/deep` says whether each third-party credential
