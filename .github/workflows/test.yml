@@ -18,6 +18,36 @@ jobs:
           bundler-cache: true
       - run: bundle exec rake test
 
+  # The Python port (python/), checked on the oldest and newest Python the
+  # fleet runs (hindsight's image is 3.11).
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e "python[test]"
+      - run: python -m pytest -q python/tests
+
+  # The JavaScript port (js/), against both jose majors the fleet uses.
+  js:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        jose: ["5", "6"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm install --no-save jose@${{ matrix.jose }}
+      - run: npm test
+
   # The single status context the branch ruleset requires. The job key IS the
   # context name, so do not rename it.
   #
@@ -32,7 +62,7 @@ jobs:
   # and CANCELLED are not.
   ci:
     if: always()
-    needs: [ test ]
+    needs: [ test, python, js ]
     runs-on: ubuntu-latest
     steps:
       - name: Every gated job succeeded or was skipped

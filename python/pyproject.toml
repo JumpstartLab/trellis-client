@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trellis-zitadel"
+version = "0.1.0"
+description = "Checking that a Zitadel token is genuine, the way the JumpstartLab fleet agreed to (identity#53)."
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["pyjwt[crypto]>=2.8", "httpx>=0.25"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[tool.setuptools]
+packages = ["trellis_zitadel"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

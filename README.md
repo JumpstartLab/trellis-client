@@ -186,6 +186,44 @@ actor  = Trellis::Zitadel::Claims.actor(claims)   # nil for a direct sign-in
   2026-12-08 Zitadel v4 cutover retired the signing keys and every 12-hour
   cached token failed until purged by hand (switchboard#348, momentum#427).
 
+### Python and JavaScript
+
+The same verifiers, rules and key handling for the apps that aren't Ruby, in
+this repo so a change to the rules lands in all three languages at once.
+Install pinned to a commit (no git needed in the build image):
+
+```text
+# requirements.txt
+trellis-zitadel @ https://github.com/JumpstartLab/trellis-client/archive/<sha>.tar.gz#subdirectory=python
+```
+
+```python
+from trellis_zitadel import TokenVerifier, IdTokenVerifier, Invalid, Unavailable, claims
+
+ZITADEL = TokenVerifier(issuer=ISSUER, audience=os.environ["ZITADEL_PROJECT_ID"])
+token_claims = ZITADEL.verify(bearer)          # sync; blocks on a key fetch
+token_claims = await ZITADEL.averify(bearer)   # async; never blocks the loop
+# Invalid -> 401; Unavailable -> 503 with Retry-After: Unavailable.retry_after
+claims.verified_email(token_claims)
+```
+
+```json
+"dependencies": {
+  "@jumpstartlab/trellis-zitadel": "https://codeload.github.com/JumpstartLab/trellis-client/tar.gz/<sha>",
+  "jose": "^6"
+}
+```
+
+```js
+import { TokenVerifier, Invalid, Unavailable, Claims } from "@jumpstartlab/trellis-zitadel";
+
+const ZITADEL = new TokenVerifier({ issuer: ISSUER, audience: process.env.ZITADEL_PROJECT_ID });
+const claims = await ZITADEL.verify(bearer);   // error.status is 401 or 503; Unavailable has retryAfter
+```
+
+Python's `verify_or_none` and JavaScript's `verifyOrNull` are Ruby's `verify`.
+Types for TypeScript ship in `js/index.d.ts`.
+
 ## Scope
 
 In: conventions we want every app to share, and to change in one place.
