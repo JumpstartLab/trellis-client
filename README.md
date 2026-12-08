@@ -175,6 +175,10 @@ actor  = Trellis::Zitadel::Claims.actor(claims)   # nil for a direct sign-in
   An unknown `kid` refetches at most every 5 s (a forged kid can't force a
   fetch per request), and a `kid` Zitadel minted in the last minute waits up
   to 5 s for its key to be published.
+- **Sign-in:** an app running its own login checks the ID token with
+  `Trellis::Zitadel::IdTokenVerifier.new(issuer:, client_id:).verify!(id_token, nonce:)`:
+  same keys and signature checks, `aud` is the client id, and the nonce must
+  match the one the sign-in started with.
 - **Not here:** who may do what. Grants, roles, trusted actors and anything
   keyed on an email stay in the app, using `Claims` to read the token.
 - **Service tokens** (client credentials an app caches for itself): cache them

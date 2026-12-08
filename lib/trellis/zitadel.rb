@@ -17,6 +17,7 @@ module Trellis
   module Zitadel
     autoload :KeySet, "trellis/zitadel/key_set"
     autoload :TokenVerifier, "trellis/zitadel/token_verifier"
+    autoload :IdTokenVerifier, "trellis/zitadel/id_token_verifier"
     autoload :Claims, "trellis/zitadel/claims"
 
     # A token that is not genuine, or not for us. Answer 401.
