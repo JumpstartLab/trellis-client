@@ -146,6 +146,42 @@ Tune with `Trellis::DeepHealth.configure(deadline: 10, ttl: 60, failure_ttl: 120
 If the app sets `config.hosts`, the prober's host must be allowed for `/up/deep`
 as it is for `/up`.
 
+## Zitadel tokens
+
+Whether a bearer token is a genuine Zitadel access token meant for this app.
+Replaces the nine hand-copied `Zitadel::TokenVerifier`s (identity#53), keeping
+the strictest rules any of them had.
+
+```ruby
+# config/initializers/zitadel.rb
+ZITADEL = Trellis::Zitadel::TokenVerifier.new(
+  issuer: ENV.fetch("ZITADEL_ISSUER", "https://identity.jumpstartlab.com"),
+  audience: ENV.fetch("ZITADEL_PROJECT_ID") # or a list
+  # client_id: "..."  # only to pin one client (azp)
+)
+
+# in a controller
+claims = ZITADEL.verify!(bearer)   # Invalid -> 401, Unavailable -> 503 + Retry-After
+email  = Trellis::Zitadel::Claims.verified_email(claims)
+actor  = Trellis::Zitadel::Claims.actor(claims)   # nil for a direct sign-in
+```
+
+- **Checks:** RS256, `iss`, `aud` (any of a list), `exp` and `nbf` with 30 s of
+  leeway, `exp`/`iat`/`sub` required, `iat` not in the future, no ID tokens
+  (`nonce`/`at_hash`), and `azp` when a client is pinned. `verify` returns nil
+  instead of raising `Invalid`; `Unavailable` always raises.
+- **Keys:** one cache per process and issuer. Fresh for 5 minutes, refreshed by
+  one thread while the rest keep serving; a failed refresh keeps the old set.
+  An unknown `kid` refetches at most every 5 s (a forged kid can't force a
+  fetch per request), and a `kid` Zitadel minted in the last minute waits up
+  to 5 s for its key to be published.
+- **Not here:** who may do what. Grants, roles, trusted actors and anything
+  keyed on an email stay in the app, using `Claims` to read the token.
+- **Service tokens** (client credentials an app caches for itself): cache them
+  for at most an hour, and on a 401 drop the cached one and retry once. The
+  2026-12-08 Zitadel v4 cutover retired the signing keys and every 12-hour
+  cached token failed until purged by hand (switchboard#348, momentum#427).
+
 ## Scope
 
 In: conventions we want every app to share, and to change in one place.

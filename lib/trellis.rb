@@ -5,6 +5,7 @@ require_relative "trellis/observability"
 require_relative "trellis/checkin"
 require_relative "trellis/deep_health"
 require_relative "trellis/clock"
+require_relative "trellis/zitadel"
 
 # The fleet's shared decisions, in one place that can be changed once.
 #
