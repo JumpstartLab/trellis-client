@@ -114,8 +114,10 @@ module Trellis
     end
 
     # The registered checks and the state that keeps them cheap. One run at a
-    # time: a caller that arrives mid-run waits for it and gets its result.
+    # time: a caller that arrives mid-run gets the last report rather than
+    # parking a request thread, and waits only when there has been no run yet.
     class Suite
+      PASSED = :passed
       attr_accessor :deadline, :ttl, :failure_ttl
 
       def initialize(deadline: 10, ttl: 60, failure_ttl: 120, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
@@ -149,16 +151,19 @@ module Trellis
 
       # { ok:, checked_at:, cause:, checks: { name => { ok:, class: } } }
       def report
-        @lock.synchronize do
-          return @last[:report] if fresh?
-          # A check cut off at the last deadline may still be unwinding. Don't
-          # start another beside it; the last report already says it timed out.
-          @stragglers.select!(&:alive?)
-          return @last[:report] if @last && @stragglers.any?
-
-          report = run
-          @last = { at: @clock.call, report: report }
-          report
+        permit_concurrent_loads do
+          last = @last
+          if @lock.try_lock
+            begin
+              refresh
+            ensure
+              @lock.unlock
+            end
+          elsif last
+            last[:report]
+          else
+            @lock.synchronize { refresh }
+          end
         end
       end
 
@@ -173,6 +178,26 @@ module Trellis
       end
 
       private
+
+      def refresh
+        return @last[:report] if fresh?
+
+        # A check cut off at the last deadline may still be unwinding. Don't
+        # start another beside it, for a while: the last report already says
+        # it timed out. A thread that never dies is given up on, so a vendor
+        # that recovers is not reported red until the next deploy.
+        @stragglers.select! { |thread, killed_at| thread.alive? && @clock.call - killed_at < @failure_ttl * 3 }
+        return @last[:report] if @last && @stragglers.any?
+
+        report = begin
+          run
+        rescue StandardError => e
+          warn "[trellis] deep health run failed (#{e.class})"
+          { ok: false, checked_at: Time.now.utc.iso8601, cause: "deep_health", checks: {} }
+        end
+        @last = { at: @clock.call, report: report }
+        report
+      end
 
       def fresh?
         return false unless @last
@@ -192,24 +217,27 @@ module Trellis
         checks = {}
         threads.each do |name, thread|
           remaining = [@deadline - (monotonic - started), 0].max
-          label = if permit_concurrent_loads { thread.join(remaining) }
-                    thread.value
+          label = if thread.join(remaining)
+                    # A thread killed from outside (a shutdown) has no value:
+                    # that is a failure, never a pass.
+                    thread.value || "error"
                   else
                     # Past the deadline: stop the call rather than leave it holding
                     # a socket open; remember the thread until it has unwound.
                     thread.kill
-                    @stragglers << thread
+                    @stragglers << [thread, @clock.call]
                     "timeout"
                   end
-          checks[name] = label ? { ok: false, class: label } : { ok: true }
-          warn "[trellis] deep health: #{name} failed (#{label})" if label
+          passed = label == PASSED
+          checks[name] = passed ? { ok: true } : { ok: false, class: label }
+          warn "[trellis] deep health: #{name} failed (#{label})" unless passed
         end
 
         failing = checks.find { |_name, c| !c[:ok] }
         { ok: failing.nil?, checked_at: Time.now.utc.iso8601, cause: failing&.first, checks: checks }
       end
 
-      # nil when the check passed, its class label when it did not. Exceptions
+      # PASSED when the check passed, its class label when it did not. Exceptions
       # are classified and dropped here; nothing of them travels further.
       def self.attempt(block)
         result = with_executor { block.call }
@@ -218,7 +246,7 @@ module Trellis
         elsif !result
           raise Failure
         end
-        nil
+        PASSED
       rescue Exception => e # rubocop:disable Lint/RescueException -- a check must never take the endpoint down
         DeepHealth.classify(e)
       end

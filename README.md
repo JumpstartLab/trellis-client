@@ -99,7 +99,7 @@ The answer is 200 when every check passes and 503 otherwise:
   reaches the response or the log. There is no operator view.
 - **Cheap to poll.** A passing result is reused for 60 seconds and a failing
   one for 120, so traffic during an outage does not call the vendor on every
-  request. Callers that arrive mid-run wait for that run.
+  request. Callers that arrive mid-run get the last report instead of waiting.
 - **Bounded.** The checks run in parallel under a 10-second deadline. A check
   past it is stopped and reported as `timeout`.
 - **Opt in.** Nothing is mounted until the app mounts it.

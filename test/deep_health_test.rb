@@ -164,6 +164,47 @@ class TrellisDeepHealthTest < Minitest::Test
     assert_equal 1, calls.size
   end
 
+  # Once there is a report, a caller that arrives mid-run gets it at once
+  # instead of parking a request thread for the deadline.
+  def test_callers_during_a_refresh_get_the_last_report_without_waiting
+    gate = Queue.new
+    first = true
+    @suite.register(:gated) do
+      if first
+        first = false
+      else
+        gate.pop
+      end
+      true
+    end
+    view
+    @now += 61
+
+    refresher = Thread.new { capture_io { @suite.open_view } }
+    sleep 0.05 until refresher.status == "sleep"
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    assert_equal true, view[:ok]
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 0.5
+    gate << :go
+    refresher.join
+  end
+
+  # A check thread killed from outside has no value; that must read as a failure.
+  def test_a_check_killed_from_outside_fails_closed
+    @suite.register(:killed) { Thread.current.kill }
+
+    assert_equal({ ok: false, class: "error" }, view[:checks]["killed"])
+  end
+
+  def test_a_run_that_cannot_start_is_cached_as_a_failure
+    @suite.register(:a) { true }
+    def @suite.run = raise(ThreadError, "can't create Thread")
+
+    v = view
+    assert_equal false, v[:ok]
+    assert_equal "deep_health", v[:cause]
+  end
+
   def test_registration_rules
     @suite.register(:lightdash) { true }
     assert_raises(ArgumentError) { @suite.register(:lightdash) { true } }
