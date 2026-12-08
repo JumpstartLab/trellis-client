@@ -4,6 +4,7 @@ require_relative "trellis/version"
 require_relative "trellis/observability"
 require_relative "trellis/checkin"
 require_relative "trellis/deep_health"
+require_relative "trellis/clock"
 
 # The fleet's shared decisions, in one place that can be changed once.
 #
@@ -22,6 +23,12 @@ module Trellis
     # Tell the monitor this job finished. Call it at the end of the work.
     def checkin(name)
       Checkin.call(name)
+    end
+
+    # Run a block on a schedule, report its errors and check in when it
+    # finishes. See Trellis::Clock.
+    def schedule(name, **options, &block)
+      Clock.schedule(name, **options, &block)
     end
   end
 end
