@@ -8,7 +8,7 @@ Gem::Specification.new do |spec|
   spec.authors     = ["Jumpstart Lab"]
   spec.email       = ["jeff@jumpstartlab.com"]
   spec.summary     = "The fleet's shared decisions, in one place that can be changed once"
-  spec.description = "Observability and heartbeat conventions for Jumpstart Lab apps. " \
+  spec.description = "Observability, heartbeat and token-verification conventions for Jumpstart Lab apps. " \
                      "Inert without configuration; adoptable one app at a time."
   spec.homepage    = "https://github.com/JumpstartLab/trellis-client"
   spec.license     = "MIT"
@@ -25,4 +25,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "sentry-ruby", "~> 6.0"
   spec.add_dependency "sentry-rails", ">= 6", "< 8"
   spec.add_dependency "tzinfo", "~> 2.0"
+  # Trellis::Zitadel only; loaded when first used (autoload).
+  spec.add_dependency "jwt", ">= 2.7", "< 4"
 end
