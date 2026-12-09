@@ -66,6 +66,10 @@ stopped running, or one that runs and quietly does nothing — so here the job
 reports that it finished, and silence is what raises the alarm. No configured
 URL means no-op, so the call can be added before the monitor exists.
 
+The ping is a POST with no body, which GlitchTip heartbeats require and Uptime
+Kuma push monitors accept. Any answer but a 2xx is logged with its status and
+the env var's name, never the URL.
+
 ## Schedules
 
 For an app with no job scheduler, `Trellis.schedule` replaces the hand-rolled

@@ -41,6 +41,12 @@ module Trellis
       # Never raises. A monitoring call that can break the job it monitors is a
       # liability, not a safeguard.
       #
+      # POST, because GlitchTip's heartbeat endpoint answers anything else with
+      # a 405. Uptime Kuma's push URLs take either.
+      #
+      # A refused ping is as loud as a failed one; a heartbeat nobody hears is
+      # otherwise indistinguishable from a job that stopped.
+      #
       # The failure line names the env var, never the URL: a ping URL usually
       # carries the monitor's secret key, and URI::InvalidURIError (among
       # others) quotes the whole URL in its message, which would put that key
@@ -50,9 +56,13 @@ module Trellis
         response = Net::HTTP.start(uri.host, uri.port,
                                    use_ssl: uri.scheme == "https",
                                    open_timeout: TIMEOUT, read_timeout: TIMEOUT) do |http|
-          http.request(Net::HTTP::Get.new(uri))
+          # The type is set only because Net::HTTP warns, under -w, when it isn't.
+          http.request(Net::HTTP::Post.new(uri, "Content-Type" => "application/x-www-form-urlencoded"))
         end
-        response.is_a?(Net::HTTPSuccess)
+        return true if response.is_a?(Net::HTTPSuccess)
+
+        warn "[trellis] checkin failed for #{key} (HTTP #{response.code})"
+        false
       rescue StandardError => e
         # A URI error's message is nothing but the quoted (escaped) URL, so a
         # plain substitution can miss it; say only that the URL is malformed.

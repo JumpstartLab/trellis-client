@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
+require "socket"
 require "trellis"
 
 # The tests worth having here are about the DECISIONS, since that is what the
@@ -122,5 +123,59 @@ class TrellisCheckinTest < Minitest::Test
     _out, err = capture_io { refute Trellis.checkin(:leak_probe) }
 
     refute_match "s3cr3t-key", err
+  end
+end
+
+# What goes over the wire, against a real socket: a stubbed Net::HTTP would
+# have agreed with the GET that GlitchTip refuses.
+class TrellisCheckinRequestTest < Minitest::Test
+  KEY = "TRELLIS_CHECKIN_WIRE_PROBE"
+
+  def teardown
+    ENV.delete(KEY)
+  end
+
+  def test_a_checkin_is_a_post
+    result, request, err = checkin_answered_with("200 OK")
+
+    assert_equal true, result
+    assert_equal "POST /heartbeat_check/s3cr3t-key/?from=job HTTP/1.1", request
+    assert_empty err
+  end
+
+  # Not only 4xx and 5xx: redirects aren't followed, so one is a ping that
+  # never arrived.
+  ["405 Method Not Allowed", "500 Internal Server Error", "302 Found"].each do |status|
+    code = status[/\d+/]
+
+    define_method("test_a_#{code}_is_reported_without_the_url") do
+      result, _request, err = checkin_answered_with(status)
+
+      assert_equal false, result
+      assert_match(/checkin failed for #{KEY} \(HTTP #{code}\)/, err)
+      refute_match "s3cr3t-key", err
+      refute_match "127.0.0.1", err
+    end
+  end
+
+  private
+
+  def checkin_answered_with(status)
+    server = TCPServer.new("127.0.0.1", 0)
+    listener = Thread.new do
+      client = server.accept
+      request = client.gets.chomp
+      nil until client.gets.chomp.empty?
+      client.write "HTTP/1.1 #{status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+      client.close
+      request
+    end
+    ENV[KEY] = "http://127.0.0.1:#{server.addr[1]}/heartbeat_check/s3cr3t-key/?from=job"
+
+    result = nil
+    _out, err = capture_io { result = Trellis.checkin(:wire_probe) }
+    [result, listener.value, err]
+  ensure
+    server&.close
   end
 end
